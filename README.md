@@ -8,6 +8,51 @@ Built for the Vinayak Group problem statement "AI-assisted procurement: from sit
 - **Demo video (2 min):** _to be added_
 - **Eval:** item-code matching 36 / 36 statuses right, 0 confidently wrong, on 36 requests (the 14 from the Step 2 spec plus our own; written by us, so a small friendly set). Quote extraction 360 / 360 fields correct across 12 quotes in 4 layouts (clean table, letterhead, email-style, handwritten scan), and 12 / 12 landed-cost totals matching a hand calculation. See [limits](#known-limitations).
 
+## Screenshots
+
+All screens show the synthetic demo data (Demo Heights, Tower B waterproofing). Captured from a real run of the agent through to the HOD stage.
+
+### Live flow: a requirement turning into a recommendation
+
+Nine stages fill in from what the agent actually did; it stops only where a person must decide. Click any stage to inspect it. The WhatsApp thread sits beside it.
+
+![Live flow](docs/screenshots/live-flow.png)
+
+### Comparative statement and recommendation
+
+Every quote re-priced on one like-for-like landed cost, then ranked on price, vendor track record and terms, with the reasons for each vendor. The HOD decides; the agent only recommends.
+
+![Comparative statement](docs/screenshots/comparative.png)
+
+### Case timeline
+
+Everything the agent did for one requirement, with the private chats it had with the site engineer and the HOD.
+
+![Case detail](docs/screenshots/case-detail.png)
+
+### Quotes read and normalised
+
+Four vendors, four layouts, one table. Anything the agent had to interpret (unit conversion, GST basis, missing terms) is flagged, never hidden.
+
+![Quotes](docs/screenshots/quotes.png)
+
+<table>
+<tr>
+<td width="50%"><b>Vendor performance ledger</b><br><img src="docs/screenshots/vendors.png" alt="Vendors"></td>
+<td width="50%"><b>Stock and usage from the master workbook</b><br><img src="docs/screenshots/stock.png" alt="Stock"></td>
+</tr>
+<tr>
+<td width="50%"><b>The agent on two phones (engineer and HOD)</b><br><img src="docs/screenshots/simulator.png" alt="Phone simulator"></td>
+<td width="50%"><b>WhatsApp group connection</b><br><img src="docs/screenshots/whatsapp.png" alt="WhatsApp group"></td>
+</tr>
+<tr>
+<td width="50%"><b>Evidence: extraction and item-matching accuracy</b><br><img src="docs/screenshots/evidence.png" alt="Evidence"></td>
+<td width="50%"><b>Cases list</b><br><img src="docs/screenshots/cases.png" alt="Cases"></td>
+</tr>
+</table>
+
+<p align="center"><b>On a phone</b><br><img src="docs/screenshots/mobile-live-flow.png" alt="Live flow on a phone" width="300"></p>
+
 ## Why an agent, not a form
 
 Today every step is a manual handoff: engineer to HOD, item code, RFQ emails, quote collection, comparative, selection. This agent removes the handoffs. The human is asked only for decisions the agent cannot make:
@@ -59,7 +104,7 @@ cp .env.example .env   # add OPENROUTER_API_KEY, SARVAM_API_KEY, TELEGRAM_BOT_TO
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Open http://localhost:8000/sim. Run [Mailpit](https://mailpit.axllent.org) (`mailpit`, inbox UI at :8025) to see real RFQ, follow-up and vendor-reply emails; without it the app falls back to injecting replies directly. Only one process may poll a Telegram bot at a time, so set `TELEGRAM_BOT_TOKEN` on one host only.
+Open http://localhost:8000 for the live flow (or /sim for the two-phone view). Run [Mailpit](https://mailpit.axllent.org) (`mailpit`, inbox UI at :8025) to see real RFQ, follow-up and vendor-reply emails; without it the app falls back to injecting replies directly. Only one process may poll a Telegram bot at a time, so set `TELEGRAM_BOT_TOKEN` on one host only.
 
 ## Item-code matching (Step 2, built to the Step 2 spec)
 
@@ -69,6 +114,177 @@ Open http://localhost:8000/sim. Run [Mailpit](https://mailpit.axllent.org) (`mai
 - **Memory and audit:** the back office's picks are saved and used first next time; every run is logged append-only (who asked, ERP load date, candidates, flags, who approved which code). `/erp-cleanup` lists every duplicate and conflict sorted by how often requests hit it, with a CSV, and has the synonym editor.
 - **Never writes to Farvision.** It reads an exported list and recommends.
 - **Out of category** (road, steel, cement): says "no code list loaded for this category" and does not invent a code. Adding a category means dropping in one more list.
+
+## Architecture and flow
+
+### End to end: from site message to HOD decision
+
+The agent works through every step on its own. Orange boxes are the only places a person is asked to do something.
+
+```mermaid
+flowchart TD
+    A["Site engineer posts a requirement<br/>text or voice, any Indian language"] --> B{"Anything missing?"}
+    B -- yes --> C["Agent asks in the same chat"]
+    C --> A
+    B -- no --> D["Read the requirement back"]
+    D --> E{"Engineer confirms?"}
+    E -- "no, correction" --> C
+    E -- yes --> F["Match the item code"]
+    F --> G{"Exact and conflict-free?"}
+    G -- yes --> H["Proceed alone, logged"]
+    G -- no --> I["HOD picks from the top 3, one tap"]
+    I --> H
+    H --> J{"Already in stock?"}
+    J -- "yes, on site" --> K["Close: use existing stock"]
+    J -- "yes, other site" --> L["HOD decides on a transfer"]
+    J -- no --> M["Send RFQs to vendors chosen by category"]
+    L --> M
+    M --> N["Read each reply: PDF, scan, email"]
+    N --> O["Ask vendors about gaps: GST, terms, unit, validity"]
+    O --> P["Chase silent vendors after 24 h"]
+    P --> Q["Re-price every quote at tender quantities<br/>like-for-like landed cost"]
+    Q --> R["Rank on price, track record, terms and risk<br/>with a reason for every vendor"]
+    R --> S["HOD gets one message with the recommendation"]
+    S --> T{"HOD decision"}
+    T -- approve --> U["Work proceeds, ordering stays with Vinayak"]
+    T -- "send back" --> M
+    T -- reject --> V["Case closed"]
+    U --> W["Three one-tap check-ins with the site engineer"]
+    W --> X["Vendor record updated"]
+
+    classDef human fill:#FEF3E2,stroke:#B25E09,color:#7A4106
+    classDef agent fill:#FCEDEE,stroke:#AF1117,color:#8E0D12
+    class I,L,S,T,E human
+    class C,D,F,H,M,N,O,P,Q,R,X agent
+```
+
+### Case life cycle
+
+Each requisition is one case. The control flow is a plain state machine; the AI is only used for judgement inside a step (reading a message or a quote, writing the HOD note).
+
+```mermaid
+stateDiagram-v2
+    [*] --> NEW
+    NEW --> CLARIFY: detail missing
+    NEW --> CONFIRM: complete
+    CLARIFY --> CONFIRM: engineer replies
+    CONFIRM --> MATCH: engineer says yes
+    CONFIRM --> CLARIFY: correction
+    MATCH --> STOCK: exact code
+    MATCH --> MATCH_ASK: needs detail
+    MATCH --> ITEM_REVIEW: ambiguous
+    MATCH_ASK --> MATCH: engineer answers
+    ITEM_REVIEW --> STOCK: HOD picks a code
+    STOCK --> RFQ: nothing usable in stock
+    STOCK --> STOCK_REVIEW: stock at another site
+    STOCK --> DECIDED: covered by site stock
+    STOCK_REVIEW --> RFQ: HOD says buy
+    STOCK_REVIEW --> DECIDED: HOD says transfer
+    RFQ --> QUOTING: RFQs sent
+    QUOTING --> COMPARE: all replied or deadline passed
+    COMPARE --> AWAITING_HOD: ranked, HOD messaged
+    AWAITING_HOD --> IN_WORK: approve
+    AWAITING_HOD --> QUOTING: send back for re-quote
+    AWAITING_HOD --> DECIDED: reject
+    IN_WORK --> CHECKIN: work period over
+    CHECKIN --> DECIDED: vendor record updated
+    DECIDED --> [*]
+```
+
+### One requirement in the WhatsApp group
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Eng as Site engineer
+    participant Grp as WhatsApp group
+    participant Ag as Procurement agent
+    participant V as Vendors
+    actor HOD as Group admin (HOD)
+
+    Eng->>Grp: "Demo Heights Tower B toilet and balcony waterproofing, by 20 Dec"
+    Grp->>Ag: Message tracked, requirement noticed
+    Ag->>Grp: Reads it back, asks for anything missing
+    Eng->>Grp: Confirms
+    Ag->>Ag: Match item code, check stock
+    Ag->>V: RFQ to six vendors (test inboxes only)
+    V-->>Ag: Quotes: PDF, scan, email
+    Ag->>V: Questions on GST, payment terms, validity
+    Ag->>V: Chaser to anyone silent after 24 h
+    V-->>Ag: Answers
+    Ag->>Ag: Re-price at tender quantities, score, write reasons
+    Ag->>HOD: Private message: ranked recommendation with options
+    Ag->>Grp: Notice only: recommendation sent to admins
+    HOD->>Ag: "approve" (or a number)
+    Ag->>Eng: Approved. Ordering stays with Vinayak
+    Note over Ag,HOD: The agent never selects, orders or pays
+```
+
+### Components
+
+```mermaid
+flowchart LR
+    subgraph Channels
+        WA["WhatsApp group<br/>Baileys bridge"]
+        TG["Telegram bot"]
+        VC["Voice call<br/>browser, LiveKit, phone"]
+        SIM["Two-phone simulator"]
+    end
+
+    subgraph App["FastAPI app"]
+        ENG["Case manager<br/>engine.py, state machine"]
+        MATCH["Item matcher<br/>itemmatch.py"]
+        STK["Stock check<br/>stock.py"]
+        RFQ["RFQ and inbox<br/>rfq.py, mailer.py, inbox.py"]
+        NORM["Quote reading and normalising<br/>extract.py, normalise.py"]
+        SCORE["Scoring, no AI<br/>scoring.py"]
+        REC["Recommendation<br/>recommend.py"]
+        UI["Web UI<br/>live flow, cases, compare, vendors, stock"]
+    end
+
+    subgraph Data
+        DB[("SQLite<br/>cases, events, quotes, ledger")]
+        XL[("Master workbook<br/>items, stock, vendors")]
+    end
+
+    subgraph External["External services"]
+        LLM["Claude via OpenRouter<br/>parse, read quotes, write note"]
+        STT["Sarvam<br/>speech to text and back"]
+        MAIL["Test inboxes only<br/>recipient allowlist"]
+    end
+
+    WA --> ENG
+    TG --> ENG
+    VC --> ENG
+    SIM --> ENG
+    ENG --> MATCH
+    ENG --> STK
+    ENG --> RFQ
+    ENG --> NORM
+    NORM --> SCORE
+    SCORE --> REC
+    REC --> ENG
+    ENG --> DB
+    MATCH --> XL
+    STK --> XL
+    NORM --> LLM
+    ENG --> LLM
+    VC --> STT
+    RFQ --> MAIL
+    DB --> UI
+```
+
+### How a vendor is scored
+
+Ranking is arithmetic, with weights that can be changed on the comparative page. The AI-written HOD summary is checked so it cannot quote a number that is not in the data.
+
+```mermaid
+pie showData
+    title Score out of 100
+    "Price (landed cost)" : 50
+    "Vendor track record" : 30
+    "Terms and risk" : 20
+```
 
 ## How the agent works
 
