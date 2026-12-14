@@ -1,10 +1,18 @@
 {% extends "base.html" %}{% block body %}
-<h1>{{v.name}}</h1><p class="sub">{{'Registered with Vinayak.' if v.registered else 'Not in the contractor list: registration needed before a work order.'}} Performance now: <b>{{pts|round(1)}} / 30</b>. {{txt}}.</p>
-<h2>Job record</h2>
-<table><tr><th>Date</th><th>Project</th><th>Quality</th><th>Delay (days)</th><th>Dispute</th><th>Note</th><th>Source</th></tr>
-{% for h in hist %}<tr><td>{{h.job_date}}</td><td>{{h.project}}</td><td class="n">{{h.quality}}/5</td><td class="n">{{h.delay_days}}</td><td>{{'yes' if h.disputes else 'no'}}</td><td>{{h.note}}</td><td><span class="pill {{'warn' if 'SYNTHETIC' in h.source else 'ok'}}">{{h.source}}</span></td></tr>{% else %}<tr><td colspan="7" class="mut">No jobs recorded.</td></tr>{% endfor %}</table>
-<h2>Behaviour in RFQ rounds</h2>
-<table><tr><th>Case</th><th>Answered</th><th>Hours to reply</th><th>Chased</th><th>Open questions</th><th>Price vs lowest</th><th>Source</th></tr>
-{% for s in sigs %}<tr><td>{{s.case_id or '-'}}</td><td>{{'yes' if s.responded else 'no'}}</td><td class="n">{{s.hours if s.hours is not none else '-'}}</td><td>{{'yes' if s.chased else 'no'}}</td><td class="n">{{s.issues if s.issues is not none else '-'}}</td><td class="n">{{('%+.0f%%'|format(s.vs_lowest_pct)) if s.vs_lowest_pct is not none else '-'}}</td><td><span class="pill {{'warn' if 'SYNTHETIC' in s.source else 'ok'}}">{{s.source}}</span></td></tr>{% else %}<tr><td colspan="7" class="mut">No RFQ rounds recorded.</td></tr>{% endfor %}</table>
-
+{% set pc=(100*pts/30)|round|int %}{% set avgq=((hist|sum(attribute='quality'))/(hist|length)) if hist else none %}
+<div class="ph"><div class="t"><div class="eyebrow"><a href="/vendors">Vendors</a> / {{v.name}}</div><div class="hl-row" style="gap:14px;flex-wrap:nowrap"><span class="av lg">{{v.name|initials}}</span><div><h1>{{v.name}}</h1>
+<div class="hl-row" style="gap:6px;margin-top:6px"><span class="chip {{'ok' if v.registered else 'warn'}}">{{'Registered with Vinayak' if v.registered else 'Not in the contractor list: registration needed before a work order'}}</span></div></div></div></div></div>
+<div class="kpis"><div class="kpi hl"><div class="l">Performance</div><div class="v">{{pts|round(1)}}<small> / 30</small></div><div class="meter sm" style="margin-top:9px"><i style="width:{{pc}}%"></i></div></div>
+<div class="kpi"><div class="l">Past jobs</div><div class="v">{{hist|length}}</div><div class="s">{{('average quality %.1f / 5'|format(avgq)) if avgq is not none else 'no job record'}}</div></div>
+<div class="kpi"><div class="l">RFQ rounds</div><div class="v">{{sigs|length}}</div><div class="s">answered {{sigs|selectattr('responded')|list|length}}</div></div>
+<div class="kpi"><div class="l">Disputes</div><div class="v">{{hist|selectattr('disputes')|list|length}}</div><div class="s">of {{hist|length}} job{{'s' if hist|length!=1}}</div></div></div>
+<div class="note">{{icon('info')}}<div>{{txt}}.</div></div>
+<div class="sec"><h2>Job record</h2></div>
+<div class="tw"><table><thead><tr><th>Date</th><th>Project</th><th class="n">Quality</th><th class="n">Delay (days)</th><th>Dispute</th><th>Note</th><th>Source</th></tr></thead><tbody>
+{% for h in hist %}<tr><td class="nowrap">{{h.job_date}}</td><td>{{h.project}}</td><td class="n"><span class="chip {{'ok' if h.quality>=4 else ('warn' if h.quality>=3 else 'bad')}} xs">{{h.quality}} / 5</span></td><td class="n">{{h.delay_days}}</td><td>{% if h.disputes %}<span class="chip bad xs">Yes</span>{% else %}<span class="faint">No</span>{% endif %}</td><td>{{h.note}}</td><td><span class="chip {{'warn' if 'SYNTHETIC' in h.source else 'ok'}} xs">{{h.source}}</span></td></tr>
+{% else %}<tr><td colspan="7"><div class="empty">{{icon('file',26)}}<b>No jobs recorded</b>The agent asks the site engineer three one-tap questions after the work.</div></td></tr>{% endfor %}</tbody></table></div>
+<div class="sec"><h2>Behaviour in RFQ rounds</h2></div>
+<div class="tw"><table><thead><tr><th>Case</th><th>Answered</th><th class="n">Hours to reply</th><th>Chased</th><th class="n">Open questions</th><th class="n">Price vs lowest</th><th>Source</th></tr></thead><tbody>
+{% for s in sigs %}<tr><td>{{('#'~s.case_id) if s.case_id else '–'}}</td><td>{% if s.responded %}<span class="chip ok xs">Yes</span>{% else %}<span class="chip bad xs">No</span>{% endif %}</td><td class="n">{{s.hours if s.hours is not none else '–'}}</td><td>{{'Yes' if s.chased else 'No'}}</td><td class="n">{{s.issues if s.issues is not none else '–'}}</td><td class="n">{{('%+.0f%%'|format(s.vs_lowest_pct)) if s.vs_lowest_pct is not none else '–'}}</td><td><span class="chip {{'warn' if 'SYNTHETIC' in s.source else 'ok'}} xs">{{s.source}}</span></td></tr>
+{% else %}<tr><td colspan="7"><div class="empty">{{icon('send',26)}}<b>No RFQ rounds recorded</b></div></td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

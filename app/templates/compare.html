@@ -1,18 +1,41 @@
 {% extends "base.html" %}{% block body %}
-<h1>5 · Comparative statement and ranking</h1>
-<p class="sub">Landed cost at tender quantities = base + GST + modelled cost of payment terms. Score = price {{w.price|round|int}} + vendor history {{w.performance|round|int}} + terms and risk {{w.terms|round|int}}. All arithmetic, no AI in the ranking.</p>
-<div class="banner"><b>Vendor history is SYNTHETIC demo data.</b> Vinayak records no performance history today; this shows how it would be captured and scored. Vendors with no record get a neutral half-score and are marked unverified.</div>
-<p class="mut">Weights: price 50, vendor history 30, terms and risk 20.</p>
-<div class="card"><b>Summary for the HOD</b> <span class="pill">{{how}}</span><p>{{summ}}</p></div>
-<table><tr><th>Rank</th><th>Vendor</th><th>Landed cost (Rs)</th><th>vs lowest</th><th>Price</th><th>History</th><th>Terms</th><th>Score</th><th>Price-only rank</th><th>Rank if history ignored</th></tr>
-{% for r in rows %}<tr class="{{'best' if r.rank==1}}"><td class="rank">{{r.rank}}</td><td><b>{{r.n.vendor}}</b></td><td class="n">{{r.n.landed|inr}}</td><td class="n">{{'+%.0f%%'|format(r.vs_lowest_pct) if r.vs_lowest_pct>0.5 else 'lowest'}}</td>
-<td class="n">{{r.price_pts|round(1)}}</td><td class="n">{{r.perf_pts|round(1)}}</td><td class="n">{{r.terms_pts|round(1)}}</td><td class="n"><b>{{r.total|round(1)}}</b></td><td class="n">{{r.price_rank}}</td><td class="n">{{r.rank_no_hist}}</td></tr>{% endfor %}</table>
-<h2>Why each vendor ranks where it does</h2><div class="grid">
-{% for r in rows %}<div class="card"><b>#{{r.rank}} {{r.n.vendor}}</b><ul class="r">{% for x in r.reasons %}<li>{{x}}</li>{% endfor %}</ul>
-<details><summary class="mut">Terms and risk points</summary><ul class="r">{% for n,got,mx in r.terms_parts %}<li>{{n}}: {{got}} / {{mx}}</li>{% endfor %}</ul></details></div>{% endfor %}</div>
-<h2>Landed cost build-up</h2><table><tr><th></th>{% for r in rows %}<th>{{r.n.vendor}}</th>{% endfor %}</tr>
-<tr><td>Base ex-GST</td>{% for r in rows %}<td class="n">{{r.n.base_ex_gst|inr}}</td>{% endfor %}</tr><tr><td>GST</td>{% for r in rows %}<td class="n">{{r.n.gst|inr}}</td>{% endfor %}</tr>
-<tr><td>Advance financing (modelled)</td>{% for r in rows %}<td class="n">{{r.n.advance_cost|inr}}</td>{% endfor %}</tr><tr><td>Faster-than-30-day payment (modelled)</td>{% for r in rows %}<td class="n">{{r.n.float_cost|inr}}</td>{% endfor %}</tr>
-<tr><th>Landed</th>{% for r in rows %}<th class="n">{{r.n.landed|inr}}</th>{% endfor %}</tr></table>
-<p class="mut">Assumptions (editable in code): cost of capital {{assump.cost_of_capital_pct}}% p.a., advance outstanding for about half of a {{assump.project_months}}-month project, 30-day baseline credit, GST {{assump.gst_default_pct}}% where unstated. Client-supplied materials are listed but not priced.</p>
-<p class="mut">The agent sends this recommendation to the HOD by itself when the comparison is complete. <a href="/hod">See what it sent</a>.</p>{% endblock %}
+{% set top=rows[0] %}{% set low=(rows|sort(attribute='n.landed'))[0] %}
+<div class="ph"><div class="t"><div class="eyebrow">Procurement pipeline · Step 4</div><h1>Comparative statement</h1>
+<p class="lead">Every quote re-priced at the tender quantities on one like-for-like landed cost, then scored on price {{w.price|round|int}}, vendor track record {{w.performance|round|int}} and terms and risk {{w.terms|round|int}}. The ranking is plain arithmetic; no AI is involved in it.</p></div>
+<div class="act"><a class="btn sec" href="/compare.xlsx">{{icon('download',16)}}Export to Excel</a><a class="btn" href="/hod">{{icon('approve',16)}}Approval</a></div></div>
+
+<div class="reco"><span class="rk r1" style="width:46px;height:46px;font-size:19px">1</span>
+<div><div class="tag">Recommended for HOD review</div><h2>{{top.n.vendor}}</h2><div class="why">{{summ}}</div>
+<div class="disclaimer">{{icon('shield',15)}}A recommendation only. The HOD decides; nothing is ordered, awarded or paid by this system. <span class="chip mut xs">{{how}}</span></div></div>
+<div class="num"><b>{{top.total|round(1)}}</b><span>score out of 100</span><div class="sm" style="margin-top:8px"><b style="display:inline;font-size:15px;letter-spacing:0">Rs {{top.n.landed|inr}}</b><br><span>landed cost</span></div></div></div>
+
+<div class="kpis" style="margin-top:16px">
+<div class="kpi"><div class="l">Vendors compared</div><div class="v">{{rows|length}}</div></div>
+<div class="kpi"><div class="l">Lowest landed cost</div><div class="v t">{{low.n.vendor}}</div><div class="s">Rs {{low.n.landed|inr}}</div></div>
+<div class="kpi"><div class="l">Price gap, top vs lowest</div><div class="v">{{'+%.0f%%'|format(top.vs_lowest_pct) if top.vs_lowest_pct>0.5 else 'none'}}</div><div class="s">{{'paid for track record and terms' if top.vs_lowest_pct>0.5 else 'the top-ranked is also cheapest'}}</div></div>
+<div class="kpi"><div class="l">Rank if history ignored</div><div class="v">#{{top.rank_no_hist}}</div><div class="s">for the recommended vendor</div></div></div>
+
+<div class="note warn">{{icon('alert')}}<div><b>Vendor history is synthetic demo data.</b> Vinayak records no performance history today; this shows how it would be captured and scored. Vendors with no record get a neutral half-score and are marked unverified.</div></div>
+
+<div class="sec"><h2>Ranking</h2><span class="hint">Score breakdown: <span class="leg" style="display:inline-flex"><span style="--c:#AF1117">Price</span><span style="--c:#157F4B">Track record</span><span style="--c:#D98324">Terms and risk</span></span></span></div>
+<div class="tw"><table><thead><tr><th>Rank</th><th>Vendor</th><th class="n">Landed cost (Rs)</th><th class="n">vs lowest</th><th style="min-width:200px">Score breakdown</th><th class="n">Score</th><th class="n">Price-only rank</th><th class="n">Rank without history</th></tr></thead><tbody>
+{% for r in rows %}<tr class="{{'hl' if r.rank==1}}"><td><span class="rk {{'r1' if r.rank==1}}">{{r.rank}}</span></td>
+<td><div class="hl-row" style="gap:10px;flex-wrap:nowrap"><span class="av sm">{{r.n.vendor|initials}}</span><b>{{r.n.vendor}}</b></div></td>
+<td class="n">{{r.n.landed|inr}}</td><td class="n">{% if r.vs_lowest_pct>0.5 %}<span class="warn">+{{'%.0f'|format(r.vs_lowest_pct)}}%</span>{% else %}<span class="chip ok xs">lowest</span>{% endif %}</td>
+<td><div class="segbar" title="Price {{r.price_pts|round(1)}} · History {{r.perf_pts|round(1)}} · Terms {{r.terms_pts|round(1)}}"><i class="c-price" style="width:{{r.price_pts}}%"></i><i class="c-hist" style="width:{{r.perf_pts}}%"></i><i class="c-terms" style="width:{{r.terms_pts}}%"></i></div>
+<div class="xs mut" style="margin-top:4px">{{r.price_pts|round(1)}} · {{r.perf_pts|round(1)}} · {{r.terms_pts|round(1)}}</div></td>
+<td class="n"><b style="font-size:16px">{{r.total|round(1)}}</b></td><td class="n">#{{r.price_rank}}</td><td class="n">#{{r.rank_no_hist}}</td></tr>{% endfor %}</tbody></table></div>
+
+<div class="sec"><h2>Why each vendor ranks where it does</h2></div>
+<div class="grid g2">{% for r in rows %}<div class="card p rcard"><div class="hd"><span class="rk {{'r1' if r.rank==1}}">{{r.rank}}</span><div style="flex:1"><h3>{{r.n.vendor}}</h3><div class="sm mut">Rs {{r.n.landed|inr}} · score {{r.total|round(1)}}</div></div></div>
+<ul>{% for x in r.reasons %}<li>{{x}}</li>{% endfor %}</ul>
+<details><summary>Terms and risk points</summary><div class="stack" style="margin-top:6px">{% for nm,got,mx in r.terms_parts %}<div><div class="sm" style="display:flex;justify-content:space-between"><span>{{nm}}</span><b>{{got}} / {{mx}}</b></div><div class="meter sm {{'ok' if got>=mx else ('warn' if got>0 else '')}}" style="margin-top:3px"><i style="width:{{(100*got/mx) if mx else 0}}%"></i></div></div>{% endfor %}</div></details></div>{% endfor %}</div>
+
+<div class="sec"><h2>Landed cost build-up</h2><span class="hint">Rs, at tender quantities</span></div>
+<div class="tw"><table><thead><tr><th></th>{% for r in rows %}<th class="n">{{r.n.vendor}}</th>{% endfor %}</tr></thead><tbody>
+<tr><td>Base, ex-GST</td>{% for r in rows %}<td class="n">{{r.n.base_ex_gst|inr}}</td>{% endfor %}</tr><tr><td>GST</td>{% for r in rows %}<td class="n">{{r.n.gst|inr}}</td>{% endfor %}</tr>
+<tr><td>Cost of advance payment <span class="mut sm">(modelled)</span></td>{% for r in rows %}<td class="n">{{r.n.advance_cost|inr}}</td>{% endfor %}</tr>
+<tr><td>Cost of paying faster than 30 days <span class="mut sm">(modelled)</span></td>{% for r in rows %}<td class="n">{{r.n.float_cost|inr}}</td>{% endfor %}</tr></tbody>
+<tfoot><tr><td>Landed cost</td>{% for r in rows %}<td class="n">{{r.n.landed|inr}}</td>{% endfor %}</tr></tfoot></table></div>
+<p class="mut sm" style="margin-top:12px">Assumptions (editable in code): cost of capital {{assump.cost_of_capital_pct}}% a year, advance outstanding for about half of a {{assump.project_months}}-month project, 30-day baseline credit, GST {{assump.gst_default_pct}}% where unstated. Client-supplied materials are listed but not priced.</p>
+{% endblock %}

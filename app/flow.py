@@ -86,10 +86,10 @@ def build(cid):
     rows = []
     c2 = db.con(); qs = [json.loads(x["extracted"]) for x in c2.execute("select extracted from quotes where case_id=?", (cid,))]; c2.close()
     for q in qs:
-        n = normalise(q); rows.append([n["vendor"][:28], f"Rs {n['landed']:,.0f}", f"{len(n['flags'])} flags", "stale" if (n["expired"] or n["stale"]) else "current"])
+        n = normalise(q); rows.append([n["vendor"][:40], f"Rs {n['landed']:,.0f}", f"{len(n['flags'])} flag" + ("" if len(n["flags"]) == 1 else "s"), "stale" if (n["expired"] or n["stale"]) else "current"])
     if rows: s["data"] = {"table": {"head": ["Vendor", "Landed cost", "Open points", "Quote"], "rows": rows}}
     for kind, label in (("chased", None), ("followup", None), ("updated", None)):
-        for e in by(kind): s["checks"].append(_ck(True if kind == "updated" else None, e["text"][:200]))
+        for e in by(kind): s["checks"].append(_ck(True if kind == "updated" else None, e["text"][:400]))
     s["summary"] = f"{len(rows)} quotes read" if rows else ""
     # 7 compare
     s = steps["compare"]
@@ -156,9 +156,9 @@ def build(cid):
     def vk(n): return re.sub(r"[^a-z]", "", n.lower())[:7]
     for e in rf:
         mm = re.match(r"RFQ to (.+?) \((.+?)\): (.+)", e["text"])
-        if mm: vend[vk(mm.group(1))] = {"name": mm.group(1)[:20], "state": "asked", "registered": mm.group(2).startswith("registered")}
+        if mm: vend[vk(mm.group(1))] = {"name": mm.group(1)[:40], "state": "asked", "registered": mm.group(2).startswith("registered")}
     for q in qs:
-        v = vend.get(vk(q["vendor_name"])) or vend.setdefault(vk(q["vendor_name"]), {"name": q["vendor_name"][:20], "state": "asked", "registered": True})
+        v = vend.get(vk(q["vendor_name"])) or vend.setdefault(vk(q["vendor_name"]), {"name": q["vendor_name"][:40], "state": "asked", "registered": True})
         n = normalise(q); v["state"] = "replied"; v["landed"] = f"Rs {n['landed']/100000:,.1f} L"
     for e in by("chased"):
         for k, v in vend.items():
@@ -176,4 +176,4 @@ def build(cid):
             chat.append({"who": "demo", "text": e["text"][:200], "ts": e["ts"][11:16]})
     err = [e for e in ev if e["kind"] == "error"]
     return {"case_id": cid, "state": state, "label": engine.STATE_TEXT.get(state, state), "waiting": c["waiting"], "raw": d.get("raw", ""), "channel": d.get("channel", ""), "error": err[-1]["text"] if err else None,
-            "steps": [steps[k] for k in keys], "vendors": list(vend.values()), "chat": chat[-14:], "events": [{"actor": e["actor"], "kind": e["kind"], "text": e["text"][:160], "ts": e["ts"][11:19]} for e in ev[-6:]], "project": TENDER["project"], "age": round(ages().get(cid, 0)), "started": _elapsed(ev)}
+            "steps": [steps[k] for k in keys], "vendors": list(vend.values()), "chat": chat[-14:], "events": [{"actor": e["actor"], "kind": e["kind"], "text": e["text"][:200], "ts": e["ts"][11:19]} for e in ev[-12:]], "project": TENDER["project"], "age": round(ages().get(cid, 0)), "started": _elapsed(ev)}

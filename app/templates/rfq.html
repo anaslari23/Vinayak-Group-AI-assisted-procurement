@@ -1,10 +1,10 @@
 {% extends "base.html" %}{% block body %}
-<h1>3 · RFQ to the right vendors</h1>
-<p class="sub">Vendors tagged for this category. Mail only goes to test inboxes: every recipient must be on <code>{{allowed|join(', ')}}</code>, enforced in code before sending.</p>
-<div class="banner">Automatic: the agent picks vendors by category and history and sends RFQs itself as soon as a requirement is confirmed. This page shows who it can reach and what it sent. Nobody presses send.</div><div class="card"><table><tr><th>Vendor</th><th>Registered with Vinayak</th><th>Test inbox</th><th>Category source</th></tr>
-{% for v in vendors %}<tr><td>{{v.name}}</td>
-<td>{% if v.registered %}<span class="ok">yes (in contractor list)</span>{% else %}<span class="warn">no, registration needed (SOP step 9)</span>{% endif %}</td><td>{{v.test_email}}</td><td class="mut">{{v.category_source}}</td></tr>{% endfor %}</table>
-</div>
-<div class="card"><b>Draft</b> — {{subject}}<pre>{{body}}</pre></div>
-{% if log %}<h2>Sent</h2><table><tr><th>To</th><th>Status</th><th>When</th></tr>{% for l in log %}<tr><td>{{l.to_addr}}</td><td>{{l.status}}</td><td>{{l.created}}</td></tr>{% endfor %}</table>{% endif %}
+<div class="ph"><div class="t"><div class="eyebrow">Procurement pipeline · Step 2</div><h1>Requests for quotation</h1>
+<p class="lead">The agent picks vendors by category and track record and sends the RFQs itself, as soon as a requirement is confirmed. Nobody presses send. Mail goes to test inboxes only: every recipient must be on <code>{{allowed|join(', ')}}</code>, enforced in code before sending.</p></div></div>
+<div class="split" style="align-items:start"><div class="stack"><div class="sec"><h2>Vendors the agent can reach</h2></div>
+<div class="tw"><table><thead><tr><th>Vendor</th><th>Registered with Vinayak</th><th>Test inbox</th></tr></thead><tbody>
+{% for v in vendors %}<tr><td><div class="hl-row" style="gap:10px;flex-wrap:nowrap"><span class="av sm">{{v.name|initials}}</span><div><b>{{v.name}}</b><div class="xs mut">{{v.category_source}}</div></div></div></td>
+<td>{% if v.registered %}<span class="chip ok xs">{{icon('check',11)}}In contractor list</span>{% else %}<span class="chip warn xs">Registration needed (SOP step 9)</span>{% endif %}</td><td class="sm mut">{{v.test_email}}</td></tr>{% endfor %}</tbody></table></div>
+{% if log %}<div class="sec"><h2>Sent</h2></div><div class="tw"><table><thead><tr><th>To</th><th>Status</th><th>When</th></tr></thead><tbody>{% for l in log %}<tr><td>{{l.to_addr}}</td><td><span class="chip {{'warn' if 'logged only' in l.status else 'ok'}} xs">{{'Recorded, not emailed (demo)' if 'logged only' in l.status else l.status}}</span></td><td class="mut">{{l.created}}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
+<div class="sticky"><div class="sec"><h2>The RFQ vendors receive</h2></div><div class="mail"><div class="mh"><h3>{{subject}}</h3><div class="meta"><span>{{icon('mail',13)}} Draft</span></div></div><pre>{{body}}</pre></div></div></div>
 {% endblock %}

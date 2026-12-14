@@ -1,10 +1,13 @@
-<p class="sub">State: <b>{{STATE_LABEL.get(c.state, c.state)}}</b> · waiting for: <b>{{c.waiting or ('nobody, case closed' if c.state=='DECIDED' else 'nobody, the agent is working')}}</b> · demo clock +{{c.clock_offset_h|round|int}} h</p>
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
-<div><h2 style="margin-top:0">What the agent did</h2>
-{% for e in ev %}<div class="card" style="padding:8px 12px;margin:6px 0"><span class="pill">{{e.actor}}</span> <span class="mut" style="font-size:12px">{{e.kind}} · {{e.ts[11:19]}}</span><div>{{e.text}}</div></div>{% endfor %}</div>
-<div><h2 style="margin-top:0">Chats</h2>
-{% for role in ['engineer','hod'] %}<div class="card"><b>{{'Site engineer' if role=='engineer' else 'HOD'}}</b>
-{% for m in ch if m.to_role==role %}<div style="margin:8px 0;padding:8px;background:#f4efe7;border-radius:8px;white-space:pre-wrap">{{m.text}}
-{% if m.buttons and c.waiting==role %}<div class="mut" style="margin-top:6px;font-size:12px">Reply in WhatsApp: {% for b in m.buttons %}{{loop.index}} = {{b.label}}{{" · " if not loop.last}}{% endfor %}</div>{% endif %}</div>{% else %}<p class="mut">No messages yet.</p>{% endfor %}
-</div>{% endfor %}
-</div></div>
+{% set n=ORDER.get(c.state,0) %}{% set kinds={'rfq_sent':'RFQ sent','reply_received':'Quote received','extracted':'Quote read','followup':'Question to vendor','chased':'Chaser sent','compared':'Comparison built','recommended':'Recommendation','message':'Message','parsed':'Requirement read','matched':'Item matched','context':'Context','clock':'Clock','note':'Note','ledger':'Vendor record','action':'Decision','error':'Problem'} %}
+<div class="card p" style="margin-bottom:20px">
+<div class="hl-row" style="margin-bottom:10px"><span class="chip {{c.state|tone}}"><span class="dot {{'live' if c.state!='DECIDED'}}"></span>{{STATE_LABEL.get(c.state, c.state)}}</span>
+{% if c.waiting %}<span class="chip warn">{{icon('clock',13)}}Waiting for {{'the admins' if c.waiting=='hod' else ('the requester' if c.waiting=='engineer' else c.waiting)}}</span>{% elif c.state=='DECIDED' %}<span class="chip ok">{{icon('check',13)}}Case closed</span>{% else %}<span class="chip mut">The agent is working</span>{% endif %}
+<span class="chip mut">Demo clock +{{c.clock_offset_h|round|int}} h</span></div>
+<div class="pipe">{% for lbl in PIPE %}{% set i=loop.index0 %}{% set cls='done' if i<n or c.state=='DECIDED' else ('wait' if (i==n and c.waiting) else ('now' if i==n else '')) %}
+<div class="stg {{cls}}"><div class="nd">{% if cls=='done' %}{{icon('check',15)}}{% else %}{{i+1}}{% endif %}</div><div class="lb">{{lbl}}</div></div>{% endfor %}</div></div>
+<div class="split"><div class="card"><div class="ch"><h2>What the agent did</h2><span class="chip mut">{{ev|length}} events</span></div><div class="cb"><ul class="tl">
+{% for e in ev %}{% set who=e.actor.split(':')[0] %}<li><span class="pt {{who}}">{{icon({'agent':'bot','engineer':'user','hod':'user','vendor':'building','system':'clock'}.get(who,'bot'),16)}}</span>
+<div class="bd"><div class="hd"><b>{{kinds.get(e.kind, e.kind|replace('_',' ')|capitalize)}}</b><span>{{e.actor.split(':',1)[1] if ':' in e.actor else who|capitalize}} · {{e.ts[11:19]}}</span></div><div class="tx {{'flag' if e.kind in ('followup','error','chased')}}">{{e.text}}</div></div></li>{% endfor %}
+</ul></div></div>
+<div class="stack sticky">{% for role in ['engineer','hod'] %}<div class="wa"><div class="wah"><span class="wav">{{'S' if role=='engineer' else 'H'}}</span><div><b>{{'Site engineer' if role=='engineer' else 'HOD'}}</b><div class="s">{{'Requester' if role=='engineer' else 'Approver'}} · private chat with the agent</div></div></div>
+<div class="wam" style="max-height:340px">{% for m in ch if m.to_role==role %}<div class="bb agent"><div class="w">Procurement agent</div>{{m.text}}{% if m.buttons and c.waiting==role %}<div class="opts">{% for b in m.buttons %}<span>{{loop.index}} · {{b.label}}</span>{% endfor %}</div>{% endif %}</div>{% else %}<div class="mut sm" style="text-align:center;margin-top:30px">No messages yet.</div>{% endfor %}</div></div>{% endfor %}</div></div>

@@ -1,7 +1,14 @@
 {% extends "base.html" %}{% block body %}
-<h1>6 · Recommendation to the HOD</h1>
-<p class="sub">The agent emails the HOD (a test inbox) its recommendation with reasons and a signed link. The link opens a confirmation page; nothing is ordered, awarded or paid by this system.</p>
-<div class="card">Current recommendation: <b>{{top.n.vendor}}</b> (score {{top.total|round(1)}}). <span class="mut">The agent sends this to the HOD by itself.</span> <a href="/compare">see reasons</a></div>
-{% if log %}<h2>Sent to the HOD test inbox</h2>{% for l in log %}<div class="card"><b>{{l.subject}}</b> <span class="pill">{{l.status}}</span><pre>{{l.body}}</pre></div>{% endfor %}{% endif %}
-{% if dec %}<h2>HOD decisions recorded</h2><table><tr><th>Decision</th><th>Recommended vendor</th><th>Note</th><th>When</th></tr>{% for d in dec %}<tr><td><b>{{d.decision}}</b></td><td>{{d.recommended}}</td><td>{{d.note}}</td><td>{{d.created}}</td></tr>{% endfor %}</table>{% endif %}
+<div class="ph"><div class="t"><div class="eyebrow">Procurement pipeline · Step 5</div><h1>Approval</h1>
+<p class="lead">The agent sends the HOD its recommendation with reasons and a signed link. The link opens a confirmation page. Nothing is ordered, awarded or paid by this system.</p></div></div>
+<div class="reco"><span class="av lg brand">{{top.n.vendor|initials}}</span><div><div class="tag">Current recommendation</div><h2>{{top.n.vendor}}</h2><div class="why">Score {{top.total|round(1)}} out of 100 · landed cost Rs {{top.n.landed|inr}}. The agent sends this to the HOD by itself when the comparison is complete.</div></div>
+<div class="act"><a class="btn sec" href="/compare">See the reasons</a></div></div>
+<div class="grid g2" style="margin-top:20px;align-items:start">
+<div><div class="sec"><h2>What the HOD received</h2></div>
+{% for l in log %}<div class="mail" style="margin-bottom:14px"><div class="mh"><h3>{{l.subject}}</h3><div class="meta"><span>{{icon('mail',13)}} To the HOD</span><span>{{l.created}}</span><span class="chip {{'warn' if 'logged only' in l.status else 'ok'}} xs">{{'Recorded, not emailed (demo)' if 'logged only' in l.status else l.status}}</span></div></div><pre>{{l.body}}</pre></div>
+{% else %}<div class="card"><div class="empty">{{icon('mail',28)}}<b>Nothing sent yet</b>The agent sends the recommendation as soon as the comparison is complete.</div></div>{% endfor %}</div>
+<div><div class="sec"><h2>Decisions recorded</h2></div>
+<div class="card">{% for d in dec %}<div class="cb" style="display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid var(--line2)"><span class="av {{'brand' if d.decision=='approve' else ''}}">{{icon('check' if d.decision=='approve' else ('x' if d.decision=='reject' else 'repeat'),18)}}</span>
+<div style="flex:1"><div class="hl-row" style="gap:8px"><b style="text-transform:capitalize">{{d.decision}}</b><span class="chip {{'ok' if d.decision=='approve' else ('bad' if d.decision=='reject' else 'warn')}} xs">{{d.recommended}}</span></div><div class="sm mut">{{d.note or 'No note'}} · {{d.created}}</div></div></div>
+{% else %}<div class="empty">{{icon('approve',28)}}<b>No decision yet</b>Waiting for the HOD.</div>{% endfor %}</div></div></div>
 {% endblock %}

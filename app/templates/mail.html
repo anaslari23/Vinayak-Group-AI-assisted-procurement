@@ -1,2 +1,6 @@
-{% extends "base.html" %}{% block body %}<h1>Test mail log</h1><p class="sub">Everything the agent "sent". All recipients are on the test allowlist.</p>
-{% for l in log %}<div class="card"><b>{{l.kind|upper}} → {{l.to_addr}}</b> <span class="pill">{{l.status}}</span> <span class="mut">{{l.created}}</span><br>{{l.subject}}<details><summary class="mut">body</summary><pre>{{l.body}}</pre></details></div>{% else %}<p class="mut">Nothing sent yet.</p>{% endfor %}{% endblock %}
+{% extends "base.html" %}{% block body %}
+<div class="ph"><div class="t"><div class="eyebrow">Data and trust</div><h1>Mail log</h1><p class="lead">Everything the agent “sent”. Every recipient is checked against a test allowlist in code before anything leaves, so only test inboxes can ever be reached.</p></div></div>
+{% for l in log %}<div class="mail" style="margin-bottom:14px"><div class="mh"><div class="hl-row"><span class="chip brand xs">{{l.kind|upper}}</span><h3 style="flex:1">{{l.subject}}</h3><span class="chip {{'warn' if 'logged only' in l.status else 'ok'}} xs">{{'Recorded, not emailed (demo)' if 'logged only' in l.status else l.status}}</span></div><div class="meta"><span>To {{l.to_addr}}</span><span>{{l.created}}</span></div></div>
+<details><summary style="padding:8px 18px">Show message</summary><pre>{{l.body}}</pre></details></div>
+{% else %}<div class="card"><div class="empty">{{icon('mail',28)}}<b>Nothing sent yet</b></div></div>{% endfor %}
+{% endblock %}

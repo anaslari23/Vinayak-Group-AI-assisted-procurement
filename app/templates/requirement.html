@@ -1,10 +1,10 @@
 {% extends "base.html" %}{% block body %}
-<h1>1-2 · What the agent captured and matched</h1>
-<p class="sub">Captured automatically: the agent reads each requirement (text or voice, any language) from WhatsApp, Telegram or a call, structures it, and matches the item code. This page shows what it captured. Nothing is entered here.</p>
-<div class="banner">Item codes come from the item master loaded for this deployment (synthetic in the public demo). The agent never creates or edits a code; it recommends, and a person confirms anything it is not sure about.</div>
-<table><tr><th>Case</th><th>Requirement as received</th><th>Structured</th><th>Item code</th><th>Status</th></tr>
-{% for r in rows %}<tr><td><a href="/cases/{{r.id}}">#{{r.id}}</a></td><td>{{r.raw[:110]}}</td>
-<td>{{r.parsed.item_description or '-'}}{% if r.parsed.quantity %}, {{r.parsed.quantity}} {{r.parsed.uom or ''}}{% endif %}{% if r.parsed.project %} · {{r.parsed.project}}{% endif %}{% if r.parsed.needed_by %} · by {{r.parsed.needed_by}}{% endif %}</td>
-<td>{{r.data.item_code or '-'}}</td><td>{{STATE_LABEL.get(r.state, r.state)}}</td></tr>{% else %}<tr><td colspan="5" class="mut">No requirements yet. Send one to the WhatsApp group, the Telegram bot, or the phone simulator.</td></tr>{% endfor %}</table>
-
+<div class="ph"><div class="t"><div class="eyebrow">Procurement pipeline · Step 1</div><h1>Requirements and item codes</h1>
+<p class="lead">Captured automatically: the agent reads each requirement (text or voice, any language) from WhatsApp, Telegram or a call, structures it, and matches the item code. Nothing is entered here.</p></div></div>
+<div class="note">{{icon('info')}}<div>Item codes come from the item master loaded for this deployment (synthetic in the public demo). The agent never creates or edits a code: it recommends, and a person confirms anything it is not sure about.</div></div>
+<div class="tw"><table><thead><tr><th>Case</th><th>Requirement as received</th><th>Structured by the agent</th><th>Item code</th><th>Status</th></tr></thead><tbody>
+{% for r in rows %}<tr class="rowlink" onclick="location='/cases/{{r.id}}'"><td><span class="chip brand">#{{r.id}}</span></td><td style="max-width:300px">“{{r.raw[:110]}}”</td>
+<td><b>{{r.parsed.item_description or '–'}}</b><div class="hl-row" style="gap:6px;margin-top:5px">{% if r.parsed.quantity %}<span class="chip xs">{{r.parsed.quantity}} {{r.parsed.uom or ''}}</span>{% endif %}{% if r.parsed.project %}<span class="chip xs">{{r.parsed.project}}</span>{% endif %}{% if r.parsed.needed_by %}<span class="chip xs">by {{r.parsed.needed_by}}</span>{% endif %}</div></td>
+<td>{% if r.data.item_code %}<span class="chip ok">{{r.data.item_code}}</span>{% else %}<span class="faint">not matched yet</span>{% endif %}</td><td><span class="chip {{r.state|tone}}">{{STATE_LABEL.get(r.state, r.state)}}</span></td></tr>
+{% else %}<tr><td colspan="5"><div class="empty">{{icon('file',28)}}<b>No requirements yet</b>Send one to the WhatsApp group, the Telegram bot or the phone simulator.</div></td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

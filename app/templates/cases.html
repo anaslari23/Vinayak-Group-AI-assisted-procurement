@@ -1,7 +1,21 @@
 {% extends "base.html" %}{% block body %}
-<h1>The agent: cases</h1>
-<p class="sub">The agent takes every requirement from there: it asks what is missing, matches the item code, checks stock, sends RFQs, reads replies, compares vendors and brings the HOD a recommendation. The only human decisions are the ones it cannot make.</p>
-<div class="card"><b>Nothing to type here.</b> Requirements reach the agent on their own: from the WhatsApp group, Telegram, a voice call, or the phone simulator. This page lists every case it is handling and what it did.</div>
-{% if rows %}<table><tr><th>Case</th><th>Requirement</th><th>State</th><th>Waiting for</th><th>Updated</th></tr>
-{% for r in rows %}<tr><td><a href="/cases/{{r.id}}">#{{r.id}}</a></td><td>{{r.data.raw[:90]}}</td><td>{{STATE_LABEL.get(r.state, r.state)}}</td><td>{{r.waiting or '-'}}</td><td>{{r.updated}}</td></tr>{% endfor %}</table>{% endif %}
+{% set total=rows|length %}{% set closed=rows|selectattr('state','equalto','DECIDED')|list|length %}{% set wait=rows|selectattr('waiting')|list|length %}
+<div class="ph"><div class="t"><div class="eyebrow">Overview</div><h1>Cases</h1>
+<p class="lead">Every requirement the agent has taken on. It asks what is missing, matches the item code, checks stock, sends RFQs, reads replies, compares vendors and brings the HOD one recommendation.</p></div>
+<div class="act"><a class="btn" href="/">{{icon('flow',16)}}Open live flow</a></div></div>
+<div class="kpis">
+<div class="kpi"><div class="l">All cases</div><div class="v">{{total}}</div></div>
+<div class="kpi"><div class="l">In progress</div><div class="v">{{total-closed}}</div><div class="s">the agent is working</div></div>
+<div class="kpi {{'hl' if wait}}"><div class="l">Waiting on a person</div><div class="v">{{wait}}</div><div class="s">needs an answer or a decision</div></div>
+<div class="kpi"><div class="l">Closed</div><div class="v">{{closed}}</div></div></div>
+<div class="note">{{icon('info')}}<div><b>Nothing to type here.</b> Requirements reach the agent on their own: from the WhatsApp group, Telegram, a voice call or the phone simulator.</div></div>
+<div class="tw"><table><thead><tr><th>Case</th><th>Requirement</th><th style="min-width:190px">Progress</th><th>Waiting for</th><th>Updated</th><th></th></tr></thead><tbody>
+{% for r in rows %}{% set p=r.data.parsed or {} %}<tr class="rowlink" onclick="location='/cases/{{r.id}}'">
+<td><span class="chip brand">#{{r.id}}</span></td>
+<td style="max-width:420px"><div class="b">{{p.item_description or r.data.raw[:70]}}</div><div class="sm mut">{% if p.project %}{{p.project}}{% endif %}{% if p.needed_by %} · needed by {{p.needed_by}}{% endif %}{% if not p.project and not p.needed_by %}{{r.data.raw[:90]}}{% endif %}</div></td>
+<td><div class="sm" style="margin-bottom:5px"><span class="chip {{r.state|tone}}">{{STATE_LABEL.get(r.state, r.state)}}</span></div><div class="meter sm {{'ok' if r.state=='DECIDED'}}"><i style="width:{{[r.pct,5]|max}}%"></i></div></td>
+<td>{% if r.waiting %}<span class="chip warn">{{icon('clock',13)}}{{'the admins' if r.waiting=='hod' else ('the requester' if r.waiting=='engineer' else r.waiting)}}</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+<td class="sm mut nowrap">{{r.updated}}</td><td class="n"><a class="btn sm ghost" href="/cases/{{r.id}}">Open</a></td></tr>
+{% else %}<tr><td colspan="6"><div class="empty">{{icon('cases',28)}}<b>No cases yet</b>Send a requirement to the WhatsApp group or the phone simulator to start one.</div></td></tr>{% endfor %}
+</tbody></table></div>
 {% endblock %}

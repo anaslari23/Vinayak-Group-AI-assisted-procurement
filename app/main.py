@@ -19,9 +19,18 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 T = Jinja2Templates(directory=ROOT / "templates")
 T.env.filters["inr"] = lambda v: f"{v:,.0f}" if v is not None else "-"
 T.env.filters["inr2"] = lambda v: f"{v:,.2f}" if v is not None else "-"
+from . import ui
+from .flow import STEPS as FLOW_STEPS, ORDER as FLOW_ORDER
+T.env.globals.update(icon=ui.icon, PIPE=[lbl for _, lbl in FLOW_STEPS], ORDER=FLOW_ORDER)
+T.env.filters["initials"] = ui.initials
+T.env.filters["tone"] = ui.tone
 from .tender import DATA_DIR
 CACHE = DATA_DIR / "cache"
-NAV = [("H", "Live flow", "/"), ("A", "Cases", "/cases"), ("V", "Vendors", "/vendors"), ("S", "Stock", "/stock"), ("W", "WhatsApp", "/whatsapp"), ("L", "Evidence", "/eval")]
+NAV = [("Overview", [("H", "Live flow", "/", "flow"), ("A", "Cases", "/cases", "cases")]),
+       ("Procurement pipeline", [("1", "Requirements", "/requirement", "file"), ("3", "RFQs", "/rfq", "send"), ("4", "Quotes", "/quotes", "inbox"), ("5", "Comparative", "/compare", "chart"), ("6", "Approval", "/hod", "approve")]),
+       ("Intelligence", [("V", "Vendors", "/vendors", "users"), ("S", "Stock", "/stock", "package")]),
+       ("Channels", [("W", "WhatsApp group", "/whatsapp", "message"), ("P", "Phone simulator", "/sim", "mobile"), ("C", "Voice call", "/call", "phone")]),
+       ("Data and trust", [("M", "Master workbook", "/master", "db"), ("E", "ERP clean-up", "/erp-cleanup", "filter"), ("L", "Evidence", "/eval", "shield"), ("X", "Mail log", "/mail", "mail")])]
 STEPS = [("1", "Capture", "/requirement"), ("2", "Item code", "/requirement"), ("3", "RFQ", "/rfq"), ("4", "Quotes", "/quotes"), ("5", "Compare", "/compare"), ("6", "HOD", "/hod")]
 
 
@@ -227,7 +236,7 @@ def hod_decide(token: str, decision: str = Form(...), note: str = Form("")):
 @app.get("/mail", response_class=HTMLResponse)
 def mail(request: Request):
     c = db.con(); log = [dict(r) for r in c.execute("select * from mail_log order by id desc")]; c.close()
-    return page(request, "mail.html", "", log=log)
+    return page(request, "mail.html", "X", log=log)
 
 
 @app.get("/eval", response_class=HTMLResponse)
@@ -248,7 +257,7 @@ T.env.globals["STATE_LABEL"] = STATE_LABEL
 @app.get("/cases", response_class=HTMLResponse)
 def cases(request: Request):
     c = db.con(); rows = [dict(r) for r in c.execute("select * from cases order by id desc")]; c.close()
-    for r in rows: r["data"] = json.loads(r["data"] or "{}")
+    for r in rows: r["data"] = json.loads(r["data"] or "{}"); r["pct"] = round(100 * min(FLOW_ORDER.get(r["state"], 0), 9) / 9)
     return page(request, "cases.html", "A", rows=rows)
 
 
@@ -356,7 +365,7 @@ def sim_status(request: Request, case: int | None = None):
     cid = _sim_case(case); c = engine._case(cid) if cid else None
     if not c: return HTMLResponse("")
     w = c["waiting"] or ("nobody, case closed" if c["state"] == "DECIDED" else "nobody, the agent is working")
-    return HTMLResponse(f'State: <b>{STATE_LABEL.get(c["state"], c["state"])}</b> · waiting for: <b>{w}</b> · <a href="/cases/{cid}">full timeline and demo controls</a>')
+    return HTMLResponse(f'State: <b>{STATE_LABEL.get(c["state"], c["state"])}</b> · waiting for: <b>{w}</b> · <a href="/cases/{cid}">full timeline</a>')
 
 
 @app.post("/sim/send")

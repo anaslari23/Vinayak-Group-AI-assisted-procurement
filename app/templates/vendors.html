@@ -1,8 +1,16 @@
 {% extends "base.html" %}{% block body %}
-<h1>Vendor performance ledger</h1>
-<p class="sub">Vinayak records none of this today. The agent builds it from what it sees (how fast vendors answer, whether they need chasing, how complete their quotes are, how they price) and from site-engineer check-ins after the work (delivery, quality, disputes). Recent jobs weigh more; thin evidence pulls a score toward neutral and says so.</p>
-<div class="banner">Demo records tagged <b>SYNTHETIC</b> are invented to show the mechanism. Records tagged <b>observed</b> are captured live by the agent or entered by people.</div>
-<table><tr><th>Vendor</th><th>Registered</th><th>Performance (of 30)</th><th>Evidence</th><th>Summary</th></tr>
-{% for v in vs %}<tr><td><a href="/vendors/{{v.key}}"><b>{{v.name}}</b></a></td><td>{{'yes' if v.registered else 'no'}}</td><td class="n"><b>{{v.pts|round(1)}}</b></td>
-<td>{{v.hist|length}} job(s), {{v.sigs|length}} RFQ round(s)<br><span class="mut">{{v.synthetic}} synthetic · {{v.observed}} observed</span></td><td style="font-size:13px">{{v.txt}}</td></tr>{% endfor %}</table>
+{% set reg=vs|selectattr('registered')|list|length %}{% set unv=vs|selectattr('hist','equalto',[])|list|length %}
+<div class="ph"><div class="t"><div class="eyebrow">Intelligence</div><h1>Vendor performance ledger</h1>
+<p class="lead">Vinayak records none of this today. The agent builds it from what it sees (how fast vendors answer, whether they need chasing, how complete their quotes are, how they price) and from site-engineer check-ins after the work. Recent jobs weigh more; thin evidence pulls a score toward neutral and says so.</p></div></div>
+<div class="kpis"><div class="kpi"><div class="l">Vendors tracked</div><div class="v">{{vs|length}}</div></div>
+<div class="kpi"><div class="l">Registered with Vinayak</div><div class="v">{{reg}}<small> / {{vs|length}}</small></div><div class="s">others need registration before a work order</div></div>
+<div class="kpi hl"><div class="l">Top performer</div><div class="v t">{{vs[0].name if vs else '–'}}</div><div class="s">{{vs[0].pts|round(1) if vs}} / 30</div></div>
+<div class="kpi"><div class="l">Without a job record</div><div class="v">{{vs|rejectattr('hist')|list|length}}</div><div class="s">scored neutral and marked unverified</div></div></div>
+<div class="note warn">{{icon('alert')}}<div>Records tagged <b>SYNTHETIC</b> are invented to show the mechanism. Records tagged <b>observed</b> are captured live by the agent or entered by people.</div></div>
+<div class="grid gauto">{% for v in vs %}{% set pc=(100*v.pts/30)|round|int %}
+<a class="card p" href="/vendors/{{v.key}}" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:12px">
+<div class="hl-row" style="gap:12px;flex-wrap:nowrap"><span class="av lg">{{v.name|initials}}</span><div style="flex:1;min-width:0"><h3>{{v.name}}</h3><div class="hl-row" style="gap:6px;margin-top:4px"><span class="chip {{'ok' if v.registered else 'warn'}} xs">{{'Registered' if v.registered else 'Not registered'}}</span>{% if not v.hist %}<span class="chip mut xs">Unverified</span>{% endif %}</div></div>
+<div class="ring" style="--p:{{pc}};--c:{{'var(--ok)' if pc>=70 else ('var(--warn)' if pc>=50 else 'var(--bad)')}}"><b>{{v.pts|round(1)}}</b></div></div>
+<p class="sm mut" style="margin:0;flex:1">{{v.txt}}</p>
+<div class="hl-row" style="gap:8px;border-top:1px solid var(--line2);padding-top:10px"><span class="chip xs">{{v.hist|length}} job{{'s' if v.hist|length!=1}}</span><span class="chip xs">{{v.sigs|length}} RFQ round{{'s' if v.sigs|length!=1}}</span><span class="xs faint">{{v.synthetic}} synthetic · {{v.observed}} observed</span></div></a>{% endfor %}</div>
 {% endblock %}

@@ -1,13 +1,17 @@
 {% extends "base.html" %}{% block body %}
-<h1>Stock and usage</h1>
-<p class="sub">From the master workbook: what is held where, and what was used where. The agent checks it before buying and answers questions about it in chat.</p>
-
-<h2>Held now</h2>
-<table><tr><th>Site</th><th>Store</th><th>Material</th><th>On hand</th><th>Reserved</th><th>Free</th><th>Updated</th><th>Source</th></tr>
-{% for s in st %}<tr><td>{{s.site}}</td><td>{{s.store}}</td><td>{{s.name}}</td><td class="n">{{s.qty|inr}} {{s.unit}}</td><td class="n">{{s.reserved|inr}}</td><td class="n"><b>{{s.free|inr}}</b></td><td>{{s.updated}}</td><td class="mut">{{s.source}}</td></tr>{% endfor %}</table>
-<h2>Recent usage</h2>
-<table><tr><th>Date</th><th>Site</th><th>Where used</th><th>Material</th><th>Qty</th><th>Work order</th></tr>
-{% for u in us %}<tr><td>{{u.used_on}}</td><td>{{u.site}}</td><td>{{u.location}}</td><td>{{u.name}}</td><td class="n">{{u.qty|inr2}} {{u.unit}}</td><td>{{u.work_order}}</td></tr>{% endfor %}</table>
-{% if mv %}<h2>Transfer requests the agent recorded (the stores team executes them)</h2><table><tr><th>Case</th><th>From</th><th>To</th><th>Material</th><th>Qty</th><th>Status</th></tr>
-{% for m in mv %}<tr><td>{{m.case_id}}</td><td>{{m.from_site}}</td><td>{{m.to_site}}</td><td>{{m.material_code}}</td><td class="n">{{m.qty|inr}} {{m.unit}}</td><td>{{m.status}}</td></tr>{% endfor %}</table>{% endif %}
+{% set sites=st|groupby('site') %}{% set resv=st|sum(attribute='reserved') %}
+<div class="ph"><div class="t"><div class="eyebrow">Intelligence</div><h1>Stock and usage</h1>
+<p class="lead">From the master workbook: what is held where, and what was used where. The agent checks it before buying, and answers stock questions in chat.</p></div><div class="act"><a class="btn sec" href="/master">{{icon('db',16)}}Master workbook</a></div></div>
+<div class="kpis"><div class="kpi"><div class="l">Sites</div><div class="v">{{sites|length}}</div></div><div class="kpi"><div class="l">Stock lines</div><div class="v">{{st|length}}</div><div class="s">material × store</div></div>
+<div class="kpi"><div class="l">Lines with reserved stock</div><div class="v">{{st|selectattr('reserved')|list|length}}</div></div><div class="kpi"><div class="l">Transfers recorded</div><div class="v">{{mv|length}}</div><div class="s">executed by the stores team</div></div></div>
+<form method="get" class="card p" style="margin-bottom:12px"><label class="sm b" for="q">Ask the agent about stock</label><div class="hl-row" style="margin-top:6px;flex-wrap:nowrap"><input id="q" type="text" name="q" value="{{q}}" placeholder="How much cement is left at Demo Heights?"><button>{{icon('search',16)}}Ask</button></div>
+{% if q %}<div class="note {{'ok' if ans else 'warn'}}" style="margin:12px 0 0;white-space:pre-wrap">{{icon('bot')}}<div>{{ans or 'That does not look like a stock question the agent can answer. Try “how much cement is left at Demo Heights?”'}}</div></div>{% endif %}</form>
+<div class="sec"><h2>Held now</h2><span class="hint">Bar shows free stock as a share of what is on hand</span></div>
+<div class="grid gauto" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">{% for site,items in sites %}<div class="card stockcard"><div class="hd"><span class="av">{{icon('building',18)}}</span><div style="flex:1"><h3>{{site}}</h3><div class="sm mut">{{items|length}} line{{'s' if items|length>1}}</div></div></div>
+{% for s in items %}{% set pct=(100*s.free/s.qty) if s.qty else 0 %}<div class="stockrow"><div class="nm"><b>{{s.name}}</b><small>{{s.store}}{% if s.reserved %} · {{s.reserved|inr}} reserved{% endif %}</small></div><div class="meter sm {{'warn' if pct<60 else 'ok'}}"><i style="width:{{pct}}%"></i></div><div class="n"><b>{{s.free|inr}}</b> <span class="mut sm">{{s.unit}}</span></div></div>{% endfor %}</div>{% endfor %}</div>
+<div class="sec"><h2>Recent usage</h2></div>
+<div class="tw"><table><thead><tr><th>Date</th><th>Site</th><th>Where used</th><th>Material</th><th class="n">Qty</th><th>Work order</th></tr></thead><tbody>{% for u in us %}<tr><td class="nowrap">{{u.used_on}}</td><td>{{u.site}}</td><td>{{u.location}}</td><td>{{u.name}}</td><td class="n nowrap">{{u.qty|inr2}} {{u.unit}}</td><td><span class="chip xs">{{u.work_order}}</span></td></tr>{% endfor %}</tbody></table></div>
+{% if mv %}<div class="sec"><h2>Transfer requests the agent recorded</h2><span class="hint">The stores team executes them</span></div>
+<div class="tw"><table><thead><tr><th>Case</th><th>From</th><th>To</th><th>Material</th><th class="n">Qty</th><th>Status</th></tr></thead><tbody>{% for m in mv %}<tr><td><a href="/cases/{{m.case_id}}">#{{m.case_id}}</a></td><td>{{m.from_site}}</td><td>{{m.to_site}}</td><td>{{m.material_code}}</td><td class="n">{{m.qty|inr}} {{m.unit}}</td><td><span class="chip info xs">{{m.status}}</span></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="mut sm" style="margin-top:12px">Rows are tagged SYNTHETIC DEMO DATA. Real stock would come from the stores team’s register.</p>
 {% endblock %}

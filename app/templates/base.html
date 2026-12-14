@@ -1,9 +1,35 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vinayak procurement agent</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%3EV%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/style.css"></head><body>
-<header><div class="top"><a class="brand" href="/"><span class="logo">V</span><b>Vinayak procurement agent</b></a>
-<span class="rule">Recommends only. A human decides.</span></div>
-<nav class="main">{% for n,label,url in nav %}<a href="{{url}}" class="{{'on' if active==n}}">{{label}}</a>{% endfor %}</nav>
-</header>
-<main>{% block body %}{% endblock %}</main>
-<footer>Synthetic demo data · built for the Vinayak Group procurement problem · no orders or payments are ever made by this system</footer></body></html>
+<title>{% block title %}{% for g,items in nav %}{% for k,l,u,i in items %}{% if k==active %}{{l}} · {% endif %}{% endfor %}{% endfor %}Vinayak Procurement Agent{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23AF1117'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='700' text-anchor='middle' fill='white' font-family='sans-serif'%3EV%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/style.css?v=2"></head><body>
+<div class="shell">
+<aside class="side" id="side">
+  <a class="brand" href="/"><img src="/static/vinayak-logo.png" alt="Vinayak, Soch Apnepan Ki"><small>Procurement agent</small></a>
+  <nav aria-label="Main">
+  {% for g,items in nav %}<div class="ng">{{g}}</div>
+    {% for k,l,u,i in items %}<a class="ni {{'on' if active==k}}" href="{{u}}" {% if active==k %}aria-current="page"{% endif %}>{{icon(i)}}<span>{{l}}</span>{% if k=='H' %}<span class="cnt" id="navLive"></span>{% endif %}</a>{% endfor %}
+  {% endfor %}
+  </nav>
+  <div class="agent"><div class="row"><span class="pulse idle" id="agDot"></span><span id="agTxt">Agent standing by</span></div><p id="agSub">It recommends. A human decides. It never orders or pays.</p></div>
+</aside>
+<div class="scrim" onclick="document.body.classList.remove('nav-open')"></div>
+<div class="col">
+  <header class="top">
+    <button class="burger sec" aria-label="Open menu" onclick="document.body.classList.toggle('nav-open')">{{icon('menu',20)}}</button>
+    <div class="crumb">{% for g,items in nav %}{% for k,l,u,i in items %}{% if k==active %}<span>{{g}}</span><span class="faint">/</span><b>{{l}}</b>{% endif %}{% endfor %}{% endfor %}</div>
+    <span class="sp"></span>
+    <span class="chip ok hide-sm" title="The agent recommends; it never selects, orders or pays.">{{icon('shield',14)}}A human decides</span>
+    <span class="chip warn hide-sm" title="All projects, vendors, rates and history in this demo are invented.">Demo data</span>
+  </header>
+  <main class="content">{% block body %}{% endblock %}</main>
+  <footer class="foot">Built for the Vinayak Group procurement problem · all data shown is synthetic · no orders or payments are ever made by this system</footer>
+</div></div>
+<script>
+(function(){const d=document.getElementById('agDot'),t=document.getElementById('agTxt'),s=document.getElementById('agSub'),n=document.getElementById('navLive');
+async function tick(){try{const l=await (await fetch('/api/cases')).json();const k=l.filter(c=>c.state!=='DECIDED').length;
+ if(n)n.textContent=k||'';d.classList.toggle('idle',!k);t.textContent=k?('Working on '+k+' request'+(k>1?'s':'')):'Agent standing by';
+ s.textContent=k?(l[0].label.charAt(0).toUpperCase()+l[0].label.slice(1)):'It recommends. A human decides. It never orders or pays.'}catch(e){}}
+tick();setInterval(tick,5000);document.querySelectorAll('.ni').forEach(a=>a.addEventListener('click',()=>document.body.classList.remove('nav-open')))})();
+</script></body></html>

@@ -1,11 +1,11 @@
 {% extends "base.html" %}{% block body %}
-<h1>The agent on two phones</h1>
-<p class="sub">Left: a site engineer. Right: the HOD. This is the same conversation that the Telegram bot carries. Type, or hold the mic and speak (voice notes go through Sarvam speech-to-text). {% if cid %}Showing case #{{cid}}.{% endif %}</p>
-<p class="mut" style="text-align:center" id="status"></p>
+<div class="ph"><div class="t"><div class="eyebrow">Channels</div><h1>The agent on two phones</h1>
+<p class="lead">Left: a site engineer. Right: the HOD. This is the same conversation the Telegram and WhatsApp channels carry. Type, or tap the mic and speak (voice notes go through Sarvam speech-to-text). {% if cid %}Showing case #{{cid}}.{% endif %}</p></div></div>
+<div class="hl-row" style="justify-content:center;margin-bottom:22px"><span class="chip info" id="status" style="white-space:normal"></span></div>
 <div class="phones">
-<div class="phone"><div class="pbar">Site engineer · Vinayak Amara</div><div class="msgs" id="m-engineer"></div>
-<form onsubmit="sendText(event)"><input type="text" name="text" placeholder="Message the agent" autocomplete="off"><button type="button" class="mic sec" onclick="mic(this)">🎤</button><button>Send</button></form></div>
-<div class="phone"><div class="pbar">HOD · Back office</div><div class="msgs" id="m-hod"></div></div></div>
+<div class="phone"><div class="pbar"><span class="av">S</span><div>Site engineer<small>Vinayak Amara</small></div></div><div class="msgs" id="m-engineer"></div>
+<form onsubmit="sendText(event)"><input type="text" name="text" placeholder="Message the agent" autocomplete="off"><button type="button" class="mic sec" onclick="mic(this)" aria-label="Record a voice note">🎤</button><button>Send</button></form></div>
+<div class="phone"><div class="pbar"><span class="av">H</span><div>HOD<small>Back office</small></div></div><div class="msgs" id="m-hod"></div></div></div>
 <script>
 const CASE=null; // always follow the latest case
 async function post(url,fd){return fetch(url,{method:'POST',body:fd});}
